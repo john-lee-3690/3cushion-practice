@@ -223,7 +223,7 @@ function closeDraw(ok){if(ok){form.table=dr.t;touched();renderEdit()}dr=null;$('
 /* ===== 메모 목록 ===== */
 let view='list',folder='ALL',q='',openId=null;
 function tab(v){view=v;for(const x of['list','edit','game']){$('v-'+x).classList.toggle('hidden',x!==v);$('t-'+x).classList.toggle('on',x===v)}render();scrollTo(0,0)}
-function render(){({list:renderList,edit:renderEdit,game:renderGame})[view]()}
+function render(){$('t-edit').textContent=editing?'메모 수정':'메모 작성';({list:renderList,edit:renderEdit,game:renderGame})[view]()}
 function renderList(){const cnt=n=>D.notes.filter(x=>x.folder===n).length;
  $('v-list').innerHTML=`<div class="card"><div class="row between"><h2>분류 폴더</h2><button class="btn line" data-act="folders" style="margin-bottom:10px">폴더 관리</button></div>
  <select class="in" id="fsel" aria-label="폴더 선택"><option value="ALL">전체 보기 (${D.notes.length}건)</option>${D.folders.map(f=>`<option value="${esc(f.name)}" ${folder===f.name?'selected':''}>${esc(f.name)} (${cnt(f.name)}건)</option>`).join('')}</select>
@@ -246,7 +246,7 @@ function touched(){dirty=true;clearTimeout(dt);dt=setTimeout(saveDraft,500)}
 function saveDraft(){clearTimeout(dt);if(dirty)setMeta('draft',{form,editing})}
 function resetForm(f){clearTimeout(dt);form=blank(f);editing=null;dirty=false;if(meta.draft)setMeta('draft',null)}
 async function leaveOk(){return!dirty||await ask('작성 중이던 메모가 있어요. 지우고 새로 시작할까요?','지우고 시작',true)}
-function renderEdit(){$('t-edit').textContent=editing?'메모 수정':'메모 작성';
+function renderEdit(){
  $('v-edit').innerHTML=`${editing?`<div class="edit row between"><span>기존 메모 수정 중</span><button class="btn" data-act="cancel">수정 취소</button></div>`:''}
  <div class="card"><label class="f" for="e-folder">저장할 폴더</label><div class="row"><select class="in grow" id="e-folder" data-f="folder">${D.folders.map(f=>`<option ${f.name===form.folder?'selected':''}>${esc(f.name)}</option>`).join('')}</select><button class="btn line" data-act="efadd">새 폴더</button></div>
  <label class="f" for="e-title">제목</label><input class="in" id="e-title" data-f="title" value="${esc(form.title)}" placeholder="예: 뒤돌려치기 짧게 떨어지는 배치"></div>
@@ -325,7 +325,7 @@ const ACT={
  new:async()=>{if(!await leaveOk())return;resetForm(folder==='ALL'?null:folder);tab('edit')},
  edit:async v=>{if(!await leaveOk())return;const n=note(v);resetForm();form={...blank(n.folder),...clone(n)};editing=n.id;tab('edit')},
  cancel:async()=>{if(!await leaveOk())return;resetForm();tab('list')},
- del:async v=>{const n=note(v);if(await ask(`"${n.title}"\n이 메모를 삭제할까요? 되돌릴 수 없어요.`,'삭제',true)){await commit({del:{notes:[v]}});if(editing===v)resetForm();openId=null;renderList();toast('삭제했어요.')}},
+ del:async v=>{const n=note(v);if(await ask(`"${n.title}"\n이 메모를 삭제할까요? 되돌릴 수 없어요.`,'삭제',true)){await commit({del:{notes:[v]}});if(editing===v)resetForm();openId=null;render();toast('삭제했어요.')}},
  folders:()=>modal(foldersHtml()),
  fadd:async()=>{modalDone?.();const n=await addFolder();if(n){folder=n;renderList()}},
  efadd:async()=>{const n=await addFolder();if(n){form.folder=n;touched();renderEdit()}},
