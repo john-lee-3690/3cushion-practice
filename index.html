@@ -99,6 +99,11 @@ table.o{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:
 #lb.rot img{width:100vh;width:100dvh;height:100vw;inset:auto;left:calc(50vw - 50vh);left:calc(50vw - 50dvh);top:calc(50vh - 50vw);top:calc(50dvh - 50vw)}
 #lb.rot .cnt{left:auto;right:4px;top:28px;transform:rotate(90deg)}#lb.rot .c{top:auto;bottom:10px}
 #lb.rot .p,#lb.rot .q{left:calc(50% - 24px);right:auto;transform:rotate(90deg)}#lb.rot .p{top:8px}#lb.rot .q{top:auto;bottom:8px}
+.th .ph{aspect-ratio:16/10}.th .ph img{object-fit:contain}
+.mv{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-top:4px;text-align:center}
+.mv b{min-width:28px;color:#fde68a;font-size:18px}.mv button{min-height:44px;border-radius:10px;border:2px solid #64748b;background:#334155;font-weight:900}.mv button:disabled{opacity:.3}
+.pickth{background:none;border:0;padding:0}.pickth b{position:absolute;top:6px;left:6px;width:40px;height:40px;border-radius:50%;background:#fbbf24;color:#0f172a;font-size:22px;font-weight:900;line-height:40px;text-align:center}.pickth.on .ph{border-color:#fbbf24}
+.ordmsg{font-weight:800;color:#fde68a;margin:12px 0 8px}
 </style></head><body>
 <header><h1>3쿠션연습</h1><nav>
 <button data-act="tab" data-v="list" id="t-list">메모 목록</button><button data-act="tab" data-v="edit" id="t-edit">메모 작성</button><button data-act="tab" data-v="game" id="t-game">경기 기록</button></nav></header>
@@ -253,8 +258,13 @@ const blank=f=>({folder:f||D.folders[0]?.name||'연습',title:'',slope:'',distan
 let form=null,editing=null,dirty=false,dt;
 function touched(){dirty=true;clearTimeout(dt);dt=setTimeout(saveDraft,500)}
 function saveDraft(){clearTimeout(dt);if(dirty)setMeta('draft',{form,editing})}
-function resetForm(f){clearTimeout(dt);form=blank(f);editing=null;dirty=false;if(meta.draft)setMeta('draft',null)}
+function resetForm(f){ord=null;clearTimeout(dt);form=blank(f);editing=null;dirty=false;if(meta.draft)setMeta('draft',null)}
 async function leaveOk(){return!dirty||await ask('작성 중이던 메모가 있어요. 지우고 새로 시작할까요?','지우고 시작',true)}
+let ord=null; // 순서 정하기: 누른 사진 번호를 차례로 담는다
+function imgsHtml(){const m=form.images,n=m.length;if(!n)return'';
+ return`${n>1?(ord?`<p class="ordmsg">볼 순서대로 사진을 누르세요. (${ord.length}/${n})</p><div class="g2"><button class="btn" data-act="ordx">취소</button><button class="btn go" data-act="ordok" ${ord.length?'':'disabled'}>여기까지 적용</button></div>`:`<button class="btn line full" data-act="ord" style="margin-top:10px">순서 바꾸기</button>`):''}<div class="g2" style="margin-top:10px">${m.map((s,i)=>{const k=ord?ord.indexOf(i):-1;return ord?`<button class="th pickth ${k<0?'':'on'}" data-act="ordp" data-i="${i}" aria-pressed="${k>=0}" aria-label="사진 ${i+1}${k<0?'':`, ${k+1}번째`}"><span class="ph"><img src="${esc(s)}" alt=""></span>${k<0?'':`<b>${k+1}</b>`}</button>`:`<div class="th"><div class="ph"><img src="${esc(s)}" alt="첨부 ${i+1}"></div><button class="x" data-act="imgdel" data-i="${i}" aria-label="사진 ${i+1} 빼기">×</button>${n>1?`<div class="mv"><button data-act="mv" data-i="${i}" data-v="-1" aria-label="사진 ${i+1} 앞으로" ${i?'':'disabled'}>◀</button><b>${i+1}</b><button data-act="mv" data-i="${i}" data-v="1" aria-label="사진 ${i+1} 뒤로" ${i<n-1?'':'disabled'}>▶</button></div>`:''}</div>`}).join('')}</div>`}
+const reEdit=()=>{const y=scrollY;renderEdit();scrollTo(0,y)};
+function applyOrd(){form.images=[...ord,...form.images.map((_,i)=>i).filter(i=>!ord.includes(i))].map(i=>form.images[i]);ord=null;touched();reEdit();toast('사진 순서를 바꿨어요. 저장을 눌러 주세요.')}
 function renderEdit(){
  $('v-edit').innerHTML=`${editing?`<div class="edit row between"><span>기존 메모 수정 중</span><button class="btn" data-act="cancel">수정 취소</button></div>`:''}
  <div class="card"><label class="f" for="e-folder">저장할 폴더</label><div class="row"><select class="in grow" id="e-folder" data-f="folder">${D.folders.map(f=>`<option ${f.name===form.folder?'selected':''}>${esc(f.name)}</option>`).join('')}</select><button class="btn line" data-act="efadd">새 폴더</button></div>
@@ -262,7 +272,7 @@ function renderEdit(){
  <div class="card"><h2>공 배치도</h2>${form.table?`<button class="tblbtn" data-act="draw" aria-label="배치도 고치기">${tableSvg(form.table,vert())}</button><div class="g2" style="margin-top:10px"><button class="btn line" data-act="draw">고치기</button><button class="btn bad" data-act="tdel">배치도 빼기</button></div>`:`<button class="btn line full" data-act="draw">공 배치와 경로 그리기</button>`}</div>
  <div class="card"><h2>샷 조건</h2><p class="hint">아는 것만 고르세요. 한 번 더 누르면 취소돼요.</p>${PARAMS.map(p=>`<div class="f">${p.l}</div><div class="g${p.g}">${p.o.map(o=>`<button class="chip ${form[p.k]===o?'on':''}" data-act="chip" data-k="${p.k}" data-v="${esc(o)}" aria-pressed="${form[p.k]===o}">${o}</button>`).join('')}</div>${p.ph?`<input class="in" style="margin-top:8px" data-f="${p.k}" aria-label="${p.l} 직접 입력" placeholder="${p.ph}" value="${esc(form[p.k])}">`:(form[p.k]&&!p.o.includes(form[p.k])?`<button class="chip on" style="width:100%;margin-top:8px" data-act="chip" data-k="${p.k}" data-v="${esc(form[p.k])}" aria-pressed="true">${esc(form[p.k])} (누르면 지워짐)</button>`:'')}`).join('')}</div>
  <div class="card"><label class="f" for="e-memo">메모</label><textarea class="in" id="e-memo" data-f="memo" placeholder="계산법, 도착점, 주의할 점">${esc(form.memo)}</textarea></div>
- <div class="card"><h2>캡처 사진 ${form.images.length?form.images.length+'장':''}</h2><label class="pick" for="fImg">사진 추가 (여러 장 가능)</label>${form.images.length?`<div class="g3" style="margin-top:10px">${form.images.map((s,i)=>`<div class="th"><div class="ph"><img src="${esc(s)}" alt="첨부 ${i+1}"></div><button class="x" data-act="imgdel" data-i="${i}" aria-label="사진 ${i+1} 빼기">×</button></div>`).join('')}</div>`:''}<label class="f" for="e-psrc">사진 출처</label><input class="in" id="e-psrc" data-f="photoSrc" list="srcs" maxlength="60" autocomplete="off" placeholder="예: 유튜브 채널이나 책 이름" value="${esc(form.photoSrc)}"><datalist id="srcs">${srcs().map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div>
+ <div class="card"><h2>캡처 사진 ${form.images.length?form.images.length+'장':''}</h2><label class="pick" for="fImg">사진 추가 (여러 장 가능)</label>${imgsHtml()}<label class="f" for="e-psrc">사진 출처</label><input class="in" id="e-psrc" data-f="photoSrc" list="srcs" maxlength="60" autocomplete="off" placeholder="예: 유튜브 채널이나 책 이름" value="${esc(form.photoSrc)}"><datalist id="srcs">${srcs().map(o=>`<option value="${esc(o)}">`).join('')}</datalist></div>
  <div class="card"><h2>유튜브 강의</h2><div class="g2"><button class="btn yt" data-act="yts">유튜브 검색</button><button class="btn line" data-act="ytp">링크 붙여넣기</button></div><input class="in" id="e-yt" data-f="youtubeUrl" style="margin-top:8px" aria-label="유튜브 링크" placeholder="https://youtu.be/..." value="${esc(form.youtubeUrl)}"><p class="hint" style="margin-top:6px">검색은 위에 쓴 제목으로 해요.</p><label class="f" for="e-vsrc">영상 출처</label><input class="in" id="e-vsrc" data-f="videoSrc" list="srcs" maxlength="60" autocomplete="off" placeholder="예: 유튜브 채널 이름" value="${esc(form.videoSrc)}"><button class="btn full" data-act="same" style="margin-top:8px">사진 출처와 같게</button></div>
  <button class="btn go big" data-act="save">${editing?'수정 저장':'저장'}</button>`}
 let saving=false;
@@ -270,7 +280,7 @@ async function saveNote(){if(saving)return;saving=true;try{const u=(/https?:\/\/
  const old=editing&&D.notes.find(n=>n.id===editing),now=Date.now();const n=cleanNote({...form,youtubeUrl:u,title:form.title.trim()||[form.folder,form.tip,form.thickness].filter(Boolean).join(' · '),memo:form.memo.trim(),id:old?.id||uid('note_'),date:old?.date||today(),createdAt:old?.createdAt||now,updatedAt:now});
  await commit({put:{notes:[n]}});resetForm(n.folder);folder=n.folder;q='';openId=n.id;tab('list');toast('저장했어요.')}catch(e){console.warn(e)}finally{saving=false}}
 function shrink(file){return new Promise(r=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{const k=Math.min(1,1100/Math.min(i.width,i.height),2200/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u);r(c.toDataURL('image/jpeg',.78))};i.onerror=()=>{URL.revokeObjectURL(u);r(null)};i.src=u})}
-$('fImg').addEventListener('change',async e=>{const fs=[...e.target.files];e.target.value='';let ok=0;const target=form;for(const f of fs){const d=await shrink(f);if(d){target.images.push(d);ok++}}if(target===form){touched();if(view==='edit')renderEdit()}toast(ok===fs.length?`사진 ${ok}장을 추가했어요.`:`${fs.length-ok}장은 읽을 수 없었어요.`,ok!==fs.length)});
+$('fImg').addEventListener('change',async e=>{const fs=[...e.target.files].sort((a,b)=>a.lastModified-b.lastModified);ord=null;e.target.value='';let ok=0;const target=form;for(const f of fs){const d=await shrink(f);if(d){target.images.push(d);ok++}}if(target===form){touched();if(view==='edit')renderEdit()}toast(ok===fs.length?`사진 ${ok}장을 추가했어요.`:`${fs.length-ok}장은 읽을 수 없었어요.`,ok!==fs.length)});
 
 /* ===== 경기 ===== */
 let gOpen=null,gForm=null;const RN={W:'승',L:'패',D:'무',N:'중단'};
@@ -307,7 +317,7 @@ async function saveG(){const g=gForm,o=D.games.find(x=>x.id===g.id),now=Date.now
  const n=cleanGame({...g,opp:g.opp.trim(),oppInn:g.oppInn===''||g.oppInn===undefined?m:g.oppInn,date:g.date.split('-').join('. ')+'.',id:o?.id||uid('game_'),createdAt:o?.createdAt||now,updatedAt:now});await commit({put:{games:[n]}});gForm=null;gOpen=n.id;renderGame();toast('저장했어요.')}
 
 /* ===== 백업 ===== */
-const backupHtml=()=>`<div class="card" style="margin-top:20px"><h2>백업</h2><p class="hint" style="margin-bottom:10px">마지막 백업: ${meta.backup?esc(meta.backup):'아직 없음'}. 메모, 사진, 경기 기록이 한 파일에 담겨요.<br>앱 버전 12.28 08:15</p><div class="g2"><button class="btn" data-act="bak">백업 파일 저장</button><label class="btn" for="fBak">백업 불러오기</label></div></div>`;
+const backupHtml=()=>`<div class="card" style="margin-top:20px"><h2>백업</h2><p class="hint" style="margin-bottom:10px">마지막 백업: ${meta.backup?esc(meta.backup):'아직 없음'}. 메모, 사진, 경기 기록이 한 파일에 담겨요.<br>앱 버전 12.28 08:21</p><div class="g2"><button class="btn" data-act="bak">백업 파일 저장</button><label class="btn" for="fBak">백업 불러오기</label></div></div>`;
 function backup(){const b=new Blob([JSON.stringify({version:3,exportedAt:new Date().toISOString(),folders:D.folders.map(f=>f.name),notes:D.notes,games:D.games})],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=`3쿠션연습_백업_${today().replace(/\D/g,'')}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);setMeta('backup',today()).then(render);toast('백업 파일을 내려받아요. 다운로드 폴더를 확인하세요.')}
 $('fBak').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let j;try{j=JSON.parse(await f.text());if(!Array.isArray(j.notes))throw 0}catch(x){return toast('3쿠션연습 백업 파일이 아니에요.',true)}
  const ns=newer(D.notes,j.notes.map(cleanNote).filter(Boolean)),gs=newer(D.games,(j.games||[]).map(cleanGame).filter(Boolean));
@@ -359,6 +369,9 @@ const ACT={
  imgdel:(v,d)=>{form.images.splice(+d.i,1);touched();const y=scrollY;renderEdit();scrollTo(0,y)},
  yts:()=>{saveDraft();window.open('https://www.youtube.com/results?search_query='+encodeURIComponent('3쿠션 '+(form.title.trim()||form.folder)),'_blank','noopener')},
  ytp:async()=>{try{const t=await navigator.clipboard.readText(),u=(/https?:\/\/\S+/i.exec(t)||[])[0];if(!u)return toast('복사된 링크가 없어요.',true);form.youtubeUrl=u;$('e-yt').value=u;touched();toast('링크를 넣었어요.')}catch(e){$('e-yt').focus();toast('아래 칸을 길게 눌러 붙여넣으세요.',true)}},
+ ord:()=>{ord=[];reEdit()},ordx:()=>{ord=null;reEdit()},ordok:applyOrd,
+ ordp:(v,d)=>{const i=+d.i,k=ord.indexOf(i);k<0?ord.push(i):ord.splice(k,1);if(ord.length===form.images.length)applyOrd();else reEdit()},
+ mv:(v,d)=>{const i=+d.i,j=i+ +v,m=form.images;[m[i],m[j]]=[m[j],m[i]];touched();reEdit()},
  same:()=>{if(!form.photoSrc.trim())return toast('사진 출처를 먼저 써 주세요.',true);form.videoSrc=form.photoSrc;$('e-vsrc').value=form.videoSrc;touched()},
  src:async(v,d)=>{const k=d.k,x=await askText(k==='photoSrc'?'사진 출처':'영상 출처',note(v)[k],'저장',srcs());if(!x)return;const t=x.trim();await commit({put:{notes:[{...note(v),[k]:t,updatedAt:Date.now()}]}});if(editing===v){form[k]=t;if(dirty)touched()}renderItems();toast(t?'출처를 저장했어요.':'출처를 지웠어요.')},
  save:saveNote,bak:backup,lbx:closeLb,lbn:v=>{lbUi();lbGo(+v)},
